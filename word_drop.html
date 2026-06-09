@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<title>Word Drop</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-page:    #0a0a14;
+  --bg-arena:   #0d0d1a;
+  --bg-input:   #111;
+  --border-arena: #1a1a30;
+  --border-input: #333;
+  --track:      #1a1a2e;
+  --text:       #ffffff;
+  --text-muted: #555;
+  --hud-lbl:    #555;
+  --overlay-bg: rgba(10,10,20,.92);
+  --overlay-sub:#666;
+  --btn-bg:     #0F6E56;
+  --btn-border: #1D9E75;
+  --btn-hover:  #1D9E75;
+  --theme-icon: "☀️";
+  /* block colours */
+  --b0-bg:#0C447C; --b0-bd:#378ADD; --b0-tx:#B5D4F4;
+  --b1-bg:#085041; --b1-bd:#1D9E75; --b1-tx:#9FE1CB;
+  --b2-bg:#3C3489; --b2-bd:#7F77DD; --b2-tx:#CECBF6;
+  --b3-bg:#633806; --b3-bd:#EF9F27; --b3-tx:#FAC775;
+  --b4-bg:#72243E; --b4-bd:#D4537E; --b4-tx:#F4C0D1;
+}
+
+[data-theme="light"] {
+  --bg-page:    #f0ede8;
+  --bg-arena:   #faf8f5;
+  --bg-input:   #ffffff;
+  --border-arena: #d6d0c8;
+  --border-input: #bbb;
+  --track:      #ddd8d0;
+  --text:       #1a1714;
+  --text-muted: #999;
+  --hud-lbl:    #999;
+  --overlay-bg: rgba(240,237,232,.94);
+  --overlay-sub:#888;
+  --btn-bg:     #1D9E75;
+  --btn-border: #0F6E56;
+  --btn-hover:  #0F6E56;
+  --b0-bg:#ddeeff; --b0-bd:#185FA5; --b0-tx:#0C447C;
+  --b1-bg:#d4f0e5; --b1-bd:#0F6E56; --b1-tx:#085041;
+  --b2-bg:#e8e5fa; --b2-bd:#534AB7; --b2-tx:#3C3489;
+  --b3-bg:#fdefd4; --b3-bd:#854F0B; --b3-tx:#633806;
+  --b4-bg:#fce4ed; --b4-bd:#993556; --b4-tx:#72243E;
+}
+
+body {
+  background: var(--bg-page);
+  font-family: 'Space Mono', monospace;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  min-height: 100vh; color: var(--text);
+  transition: background .3s, color .3s;
+}
+
+#wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+/* ── top bar ── */
+#topbar {
+  width: 560px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 2px;
+}
+#hud { display: flex; gap: 0; }
+.hud-box { text-align: center; width: 110px; }
+.hud-lbl { font-size: 11px; color: var(--hud-lbl); letter-spacing: 1px; }
+.hud-val { font-size: 22px; font-weight: 700; }
+.g { color: #1D9E75; } .b { color: #378ADD; } .r { color: #E24B4A; }
+
+/* ── theme toggle ── */
+#theme-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px; font-weight: 700; letter-spacing: .5px;
+  border: 1px solid var(--border-input);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background .2s, border-color .2s, color .2s;
+  user-select: none;
+}
+#theme-btn:hover { background: var(--track); }
+#theme-icon { font-size: 15px; line-height: 1; }
+
+/* ── arena ── */
+#arena {
+  width: 560px; height: 440px;
+  background: var(--bg-arena);
+  border: 1px solid var(--border-arena);
+  border-radius: 12px;
+  position: relative; overflow: hidden;
+  transition: background .3s, border-color .3s;
+}
+
+/* ── blocks ── */
+.block {
+  position: absolute; padding: 7px 14px; border-radius: 6px;
+  font-size: 14px; font-weight: 700; letter-spacing: 1px;
+  border: 1px solid; white-space: nowrap; pointer-events: none;
+  transition: background .3s, border-color .3s, color .3s;
+}
+.c0 { background:var(--b0-bg); border-color:var(--b0-bd); color:var(--b0-tx); }
+.c1 { background:var(--b1-bg); border-color:var(--b1-bd); color:var(--b1-tx); }
+.c2 { background:var(--b2-bg); border-color:var(--b2-bd); color:var(--b2-tx); }
+.c3 { background:var(--b3-bg); border-color:var(--b3-bd); color:var(--b3-tx); }
+.c4 { background:var(--b4-bg); border-color:var(--b4-bd); color:var(--b4-tx); }
+.danger { background:#2A0808 !important; border-color:#E24B4A !important; color:#F09595 !important; }
+[data-theme="light"] .danger { background:#fde8e8 !important; border-color:#E24B4A !important; color:#A32D2D !important; }
+
+/* ── dead line ── */
+#deadline { position:absolute; bottom:36px; left:0; width:100%; height:2px; background:#E24B4A; z-index:5; }
+#deadline-lbl { position:absolute; bottom:40px; right:8px; font-size:10px; color:#E24B4A; letter-spacing:1.5px; opacity:.7; z-index:5; }
+#deadzone { position:absolute; bottom:0; left:0; width:100%; height:38px; background:rgba(226,75,74,.07); z-index:4; }
+
+/* ── overlay ── */
+#overlay {
+  position:absolute; inset:0;
+  background: var(--overlay-bg);
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:14px; border-radius:12px; z-index:20;
+  transition: background .3s;
+}
+#ov-title { font-size:26px; font-weight:700; letter-spacing:3px; color: var(--text); }
+#ov-sub { font-size:13px; color:var(--overlay-sub); letter-spacing:1px; text-align:center; line-height:1.9; }
+#ov-result { font-size:14px; color:#1D9E75; display:none; }
+#start-btn {
+  padding:11px 30px; font-family:'Space Mono',monospace;
+  font-size:14px; font-weight:700; letter-spacing:1.5px;
+  border:1px solid var(--btn-border); border-radius:8px;
+  background:var(--btn-bg); color:#fff; cursor:pointer;
+  transition: background .15s, border-color .3s;
+}
+#start-btn:hover { background: var(--btn-hover); }
+
+/* ── input ── */
+#input-row { width:560px; }
+#wi {
+  width:100%; padding:12px 16px;
+  font-family:'Space Mono',monospace; font-size:15px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius:8px;
+  color: var(--text);
+  outline:none;
+  transition: border-color .15s, background .15s, color .3s;
+}
+#wi:focus { border-color:#378ADD; }
+#wi.hit   { border-color:#1D9E75; background:#081a12; color:#9FE1CB; }
+#wi.miss  { border-color:#E24B4A; background:#1a0808; color:#F09595; }
+[data-theme="light"] #wi.hit  { background:#e6faf3; color:#085041; }
+[data-theme="light"] #wi.miss { background:#fdeaea; color:#A32D2D; }
+#wi:disabled { opacity:.35; }
+
+/* ── speed bar ── */
+#spd-row { display:flex; align-items:center; gap:10px; width:560px; }
+.sp-lbl { font-size:11px; color:var(--text-muted); min-width:40px; transition: color .3s; }
+.sp-track { flex:1; height:3px; background:var(--track); border-radius:2px; transition: background .3s; }
+#sp-fill { height:100%; background:#378ADD; border-radius:2px; width:5%; transition:width .5s; }
+</style>
+</head>
+<body>
+<div id="wrap">
+
+  <div id="topbar">
+    <div id="hud">
+      <div class="hud-box"><div class="hud-lbl">得分</div><div class="hud-val g" id="h-score">0</div></div>
+      <div class="hud-box"><div class="hud-lbl">連擊</div><div class="hud-val b" id="h-combo">x1</div></div>
+      <div class="hud-box"><div class="hud-lbl">消除</div><div class="hud-val g" id="h-clear">0</div></div>
+      <div class="hud-box"><div class="hud-lbl">等級</div><div class="hud-val r" id="h-lv">1</div></div>
+    </div>
+    <button id="theme-btn" aria-label="切換主題">
+      <span id="theme-icon">☀️</span>
+      <span id="theme-label">Light</span>
+    </button>
+  </div>
+
+  <div id="arena">
+    <div id="deadzone"></div>
+    <div id="deadline"></div>
+    <div id="deadline-lbl">DEAD LINE</div>
+    <div id="overlay">
+      <div id="ov-title">WORD DROP</div>
+      <div id="ov-sub">輸入下降的英文單字<br>按 Enter 消除，勿讓方塊碰到死線</div>
+      <div id="ov-result"></div>
+      <button id="start-btn">開始遊戲</button>
+    </div>
+  </div>
+
+  <div id="input-row">
+    <input id="wi" type="text" placeholder="輸入單字後按 Enter…"
+      autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" disabled>
+  </div>
+
+  <div id="spd-row">
+    <span class="sp-lbl">速度</span>
+    <div class="sp-track"><div id="sp-fill"></div></div>
+    <span class="sp-lbl" id="sp-lbl" style="text-align:right">Lv.1</span>
+  </div>
+
+</div>
+<script>
+// ─── Theme toggle ─────────────────────────────────────────────────────────────
+const html       = document.documentElement;
+const themeBtn   = document.getElementById('theme-btn');
+const themeIcon  = document.getElementById('theme-icon');
+const themeLabel = document.getElementById('theme-label');
+
+let isDark = true;
+
+themeBtn.addEventListener('click', () => {
+  isDark = !isDark;
+  html.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  themeIcon.textContent  = isDark ? '☀️' : '🌙';
+  themeLabel.textContent = isDark ? 'Light' : 'Dark';
+});
+
+// ─── Word bank ────────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+const BANK = {
+  1: shuffle(["act","add","age","ago","aid","aim","air","all","apt","arc","art","ash","ask","awe","axe","aye","bad","bag","ban","bar","bat","bay","bed","beg","bid","big","bit","bob","bog","bow","box","boy","bud","bug","bun","bus","but","buy","cab","can","cap","cat","cob","cod","cog","cop","cot","cow","cry","cub","cup","cut","dab","dam","dew","did","dig","dim","dip","dot","dry","dub","dud","due","dug","dun","ear","eat","egg","ego","elf","elm","emu","end","era","eve","ewe","eye","fad","fan","far","fat","fax","fed","few","fib","fig","fit","fix","flu","fly","foe","fog","fun","fur","gap","gas","gel","gem","get","gig","gin","gnu","got","gun","gut","gym","had","ham","has","hat","hay","hen","her","hid","him","hip","his","hit","hob","hog","hop","hot","how","hub","hug","hum","hut","ice","icy","ill","imp","ink","inn","ion","irk","ivy","jab","jam","jar","jaw","jet","jig","job","jog","joy","jug","jut","keg","kid","kin","kit","lab","lag","lap","law","lax","lay","led","leg","let","lid","lip","lit","log","low","lug","mad","man","map","mar","mat","mob","mod","mop","mow","mud","mug","nab","nag","nap","nit","nod","nun","oak","oar","oat","odd","ode","oil","old","orb","ore","our","owe","owl","pad","pan","pat","paw","pea","peg","pen","pep","pet","pie","pig","pin","pit","pod","pop","pot","pun","pup","put","rag","ram","ran","rap","rat","raw","ray","red","ref","rep","rev","rid","rig","rim","rip","rob","rod","rot","row","rub","rug","rum","run","rut","sad","sag","sap","sat","saw","say","set","sew","shy","sin","sip","sit","ski","sky","sob","sod","son","sow","soy","spa","spy","sub","sue","sum","sun","tab","tan","tap","tar","tax","tea","tie","tin","tip","toe","ton","top","tow","toy","try","tub","tug","urn","van","vat","vet","vow","wad","wag","war","wax","web","wed","wet","who","why","wig","wit","woe","wok","yak","yam","yap","yet","zap","zip","zoo"]),
+  2: shuffle(["able","acid","aged","also","arch","area","army","atom","aura","away","axle","baby","back","bail","ball","band","bank","bare","bark","barn","base","bath","beam","bean","bear","beat","bell","bend","bile","bill","bird","bite","blow","blue","blur","boat","bold","bolt","bond","bone","book","boom","boot","bore","born","boss","bowl","bulk","bull","burn","buzz","cafe","cage","cake","call","calm","card","care","cart","cave","cell","chat","chip","chop","city","clam","clay","clue","coal","coat","code","coil","coin","cold","cone","cook","cool","cope","cord","core","corn","cost","cozy","crew","crop","cube","curb","cure","curl","cute","dame","dare","dark","dart","dash","data","date","dawn","dead","deaf","deal","dean","dear","debt","deck","deed","deep","deer","deft","deli","dent","deny","desk","dial","diet","dime","dire","dirt","dish","disk","dive","dock","done","doom","door","dose","dove","down","drip","drop","drum","dual","dull","dumb","dump","dusk","dust","duty","each","earn","ease","east","easy","edge","emit","epic","even","ever","evil","exam","exit","face","fact","fail","fair","fake","fall","fame","farm","fast","fate","fear","feat","feed","feel","fell","felt","file","fill","film","find","fine","fire","firm","fish","fist","flag","flat","flaw","flea","flee","flew","flip","flow","foam","fold","folk","fond","food","fool","foot","fork","form","fort","foul","four","free","frog","full","fume","fuse","gain","gale","game","gang","gate","gave","gaze","gear","gene","gift","girl","give","glad","glee","glow","glue","goal","gold","golf","gone","good","gown","grab","gram","gray","grew","grid","grin","grip","grit","grow","gulf","gull","gulp","gust","guts","hail","hair","half","hall","halt","hand","hang","hard","harm","hate","haul","have","hawk","head","heal","heap","hear","heat","held","helm","help","hero","hide","high","hike","hill","hint","hire","hole","holy","home","hood","hook","hope","horn","host","hour","huge","hull","hunt","hymn","icon","idle","jade","jazz","join","joke","jolt","jump","keen","keep","kill","kind","king","knee","knew","knot","know","lack","lake","lame","lamp","land","lane","lark","lash","last","late","lava","lawn","lead","leaf","leak","lean","leap","lend","lens","levy","lick","life","lift","like","limb","lime","line","link","lion","list","live","load","loan","lock","loft","lone","long","look","loom","loop","lore","lose","loss","love","luck","lung","lush","lust","mail","main","make","male","mall","mane","many","mark","mash","mass","mast","mate","math","maze","meal","mean","meet","melt","memo","mesh","mild","mile","milk","mill","mind","mine","mint","miss","mist","mode","mold","mole","monk","moon","moor","more","most","moth","move","much","mule","mute","myth","nail","name","navy","near","neck","need","nest","next","nice","nine","node","none","noon","norm","nose","note","noun","numb","oath","once","only","open","oral","oven","pace","pack","page","paid","pain","pair","pale","palm","park","part","pass","past","path","peak","peel","peer","pick","pier","pile","pill","pine","pipe","plan","play","plea","plot","plow","plug","plus","poem","poet","pole","poll","pond","pool","poor","pore","pork","port","pose","post","pour","pray","prey","prod","prop","puff","pump","pure","push","rack","raid","rail","rain","rake","ramp","rank","rant","rare","rate","read","real","reap","reed","reel","rein","rely","rent","rest","rich","ride","rife","rift","ring","riot","rise","risk","road","roam","roar","robe","rock","rode","role","roll","roof","room","root","rope","rose","ruin","rule","rush","rust","safe","sage","sail","sake","salt","same","sand","sane","scan","scar","seat","seed","seek","seem","seep","self","sell","send","sent","shed","shin","ship","shop","show","side","sift","silk","sing","sink","size","skip","slam","slap","slip","slot","slow","slug","snap","snow","soak","sock","soil","sole","song","soot","soul","soup","sour","span","spin","spit","spot","spur","star","stay","stem","step","stew","stir","stop","stub","stun","such","sung","sunk","sure","swan","swap","tale","tall","tame","task","tell","tend","tent","term","text","thin","thud","tide","time","tiny","tire","toad","toll","tomb","tore","torn","toss","tour","trap","trim","trio","trip","true","tube","tuck","tune","turf","turn","twig","type","ugly","unit","upon","urge","used","vain","vary","vast","veil","vein","vent","vest","view","vine","volt","vote","wade","wage","wait","wake","walk","wall","wane","want","ward","warm","warn","wave","weak","wear","weed","week","well","went","what","when","wide","wife","wild","will","wind","wine","wing","wink","wire","wise","wish","wolf","word","wore","work","worm","worn","wrap","wren","yard","year","yell","yawn","zone"]),
+  3: shuffle(["above","abuse","acute","admit","adopt","adult","after","again","agent","agree","ahead","album","alert","align","alike","allot","allow","alone","along","alter","amaze","angel","angle","annex","anvil","apart","apple","apply","arena","argue","arise","array","aside","asset","atlas","attic","audio","avoid","awake","aware","awful","basic","begin","below","bench","biome","birth","black","blade","blame","blank","blast","blaze","bleak","bleed","blend","bless","blind","block","blood","bloom","blown","blunt","board","bonds","bonus","boxer","brace","brain","brake","brand","brave","break","breed","brick","bride","brief","brine","bring","brisk","broad","broke","brown","brush","brute","build","built","bulge","bully","bunch","burly","buyer","cabin","cargo","carry","catch","cause","chair","chalk","chaos","charm","chase","cheap","check","cheek","cheer","chess","chest","child","chill","china","choir","chord","chose","civil","claim","clash","class","clean","clear","clerk","click","cliff","cling","clock","clone","close","cloud","clown","coach","coast","comet","coral","couch","cough","count","court","cover","crack","crane","crash","crawl","crest","crime","crisp","cross","crowd","crown","crude","crush","crust","curve","cycle","cynic","daily","dairy","decay","deity","delta","demon","dense","depot","depth","devil","digit","dirty","disco","ditch","dizzy","dodge","doubt","dough","draft","drain","drawl","dread","dream","drift","drink","drive","drove","drown","early","earth","elbow","ember","empty","enemy","enjoy","enter","epoch","equal","error","essay","event","exact","extra","fable","fairy","faith","fancy","fatal","feast","fence","fetch","fever","fiber","field","fiend","fifth","fifty","fight","first","fjord","flare","flash","flask","flock","flood","floor","flour","fluid","flute","focus","force","forge","forth","found","frail","frank","fraud","freak","fresh","frost","fruit","gauze","gavel","given","gland","gleam","glide","glint","globe","gloom","glove","grace","grade","grain","grand","grant","grape","grasp","graze","greet","grief","grill","grind","groan","groom","gross","grove","grown","grunt","guard","guide","guile","guise","habit","haven","hedge","heist","helix","hence","herbs","hobby","honor","horde","hotel","hound","hover","human","humor","hyena","hyper","ideal","index","indie","infer","inner","input","inter","intro","issue","ivory","jewel","joust","judge","jumbo","juror","karma","knife","knoll","label","labor","lance","layer","learn","lease","leave","ledge","legal","lemon","level","light","limit","liner","liver","lodge","logic","loyal","lunar","lyric","magic","major","maker","manor","maple","march","match","mayor","media","mercy","merit","metal","meter","micro","model","month","moose","moral","morph","motif","motor","motto","mourn","mouth","movie","muddy","music","nerve","nexus","night","noble","noise","north","novel","nurse","occur","offer","olive","onset","opera","orbit","order","outer","ozone","padre","paint","panic","paper","party","pasta","patch","pause","peace","pearl","pedal","penny","perch","phase","phone","photo","piano","pilot","pinch","pitch","pixel","place","plain","plane","plank","plant","plate","plaza","plead","pluck","plume","point","polar","poppy","pouch","pound","power","press","price","pride","prime","print","prize","probe","prone","proof","prose","proud","prove","pulse","purse","queen","query","quest","quick","quiet","quota","quote","radar","radio","raise","rally","ranch","range","rapid","razor","reach","realm","rebel","reign","relay","revel","rider","risky","rival","river","robot","rocky","rogue","rover","royal","rugby","ruler","rumor","rural","saint","sauce","scale","scene","scent","score","scout","seize","sense","serve","setup","seven","shaft","shake","shame","shape","share","sharp","shelf","shell","shift","shore","short","shout","shrug","siege","sight","skill","skull","skunk","slate","sleet","slick","slide","slope","sloth","smart","smash","smell","smile","smoke","snail","snake","snare","sneak","sneer","solar","solve","sonic","sorry","south","space","spark","speak","speed","spend","spill","spine","spite","split","spore","spray","squad","squat","stack","staff","stage","stain","stair","stale","stalk","stamp","stand","stare","stark","start","state","steel","steep","steer","stern","stiff","sting","stock","stomp","stone","story","stove","strap","straw","stray","strip","stump","style","sugar","suite","super","surge","swamp","swear","sweep","sweet","swift","swing","swipe","sword","syrup","taboo","talon","taste","teach","tease","teeth","tempo","tense","tenth","theme","thick","thing","think","thorn","three","threw","throw","thumb","tiger","tight","tinge","tired","title","token","topaz","torch","torso","total","touch","towel","trace","track","trade","trail","train","trait","trash","trial","tribe","trick","trove","trunk","trust","truth","tumor","tweed","twice","twirl","twist","ultra","under","unity","until","upper","upset","urban","utter","valid","value","valve","vigor","viral","virus","visit","vista","vital","vivid","vocal","vodka","voter","watch","water","weave","wedge","weird","whale","wheat","wheel","where","while","white","whole","widen","witch","woman","world","worse","would","wrath","write","wrong","yacht","yield","young","youth","zebra","zilch"]),
+  4: shuffle(["absent","aching","action","active","adjust","admire","affect","afford","agency","agenda","albeit","allege","allied","amount","anchor","annual","appeal","arcade","ardent","arrest","arrive","attain","attend","beacon","belief","bestow","better","beyond","blight","borrow","bottom","breach","breath","breeze","bridge","bright","broken","bucket","burden","button","cancel","candid","canopy","castle","center","chance","change","charge","choice","chrome","circle","citrus","clever","client","closet","clutch","coarse","combat","common","custom","debate","decade","decent","decide","defend","define","degree","demand","deploy","derive","design","detach","detail","detect","differ","direct","domain","double","driven","effect","effort","either","embark","emerge","empire","employ","enable","encode","energy","engage","engine","enough","ensure","entire","escape","estate","ethnic","evolve","exceed","excite","exempt","expand","expect","expert","expose","extend","factor","fallen","famous","filter","finish","fiscal","flight","follow","formal","formed","foster","frozen","future","garden","gender","gentle","giving","global","gluten","govern","growth","happen","harbor","hardly","hatred","health","height","hidden","honest","impact","import","income","indeed","injury","inline","insane","insist","intent","island","itself","junior","launch","leader","league","likely","listen","lively","locate","longer","losing","manner","market","matter","medium","member","method","middle","moment","motion","moving","narrow","nation","nature","nearby","nearly","notice","number","object","obtain","office","online","oppose","option","origin","output","outlet","oxygen","packet","parent","passed","patent","patron","paying","people","period","person","phrase","planet","player","please","pledge","plenty","pocket","portal","posted","prefer","pretty","prison","profit","proper","public","pursue","radius","random","ranked","rather","reader","really","reason","record","reduce","reform","refuse","region","remain","remove","repeat","report","rescue","resist","result","return","reveal","review","reward","riddle","rising","robust","rotten","sample","saving","sector","secure","seeing","select","senior","series","settle","severe","shadow","signal","silent","silver","simple","single","sister","sketch","soccer","social","source","spring","status","steady","stolen","strict","strong","studio","submit","sudden","suffer","sunset","supply","surely","survey","switch","symbol","taking","target","theory","threat","ticket","timber","tissue","toward","travel","treaty","trying","tunnel","twelve","twenty","unable","unique","unless","useful","vision","visual","volume","wealth","weapon","weekly","weight","within","wonder","worker","worthy","writer","abroad","accent","access","accord","accuse","affirm","aflame","alight","allure","almond","almost","amends","analog","ardour","armour","arouse","aspire","assail","assert","assess","attire","august","aurora","autumn","avenge","awaken","babble","ballot","bangle","barely","barren","barrel","battle","beware","bicker","bigwig","blanch","blazon","blower","boggle","bonded","border","bounty","bronze","burrow","bustle","butter","candle","cannon","career","carnal","carrot","casual","cavern","cellar","cement","census","chalet","chalky","chapel","chaste","cherry","cipher","classy","clench","clergy","cobalt","cobble","coffer","coffin","cogent","cohere","commit","compel","comply","copper","corral","cosmos","county","crafty","cranky","craven","crispy","dagger","dancer","dapper","daring","darken","dawdle","deadly","decree","deduce","deepen","deeply","defeat","deform","demure","denial","depart","depend","depict","deputy","desert","devoid","devout","dilute","dimple","dinghy","donate","dreary","drippy","drowsy","dulcet","earthy","efface","embody","enmity","entice","exotic","facade","fairly","falcon","fallow","famine","fasten","fathom","fervor","fester","fierce","finger","finite","flannel","flashy","flinch","flurry","forbid","forego","forest","frenzy","frigid","frugal","galaxy","garble","garner","garnet","gentry","gifted","gloomy","glower","gobble","gothic","gravel","greedy","grieve","grimly","grisly","grovel","grudge","grumpy","guilty","gutter","guzzle","hamlet","hasten","herald","hinder","holler","hollow","homage","hornet","howler","humble","hustle","ignite","impede","impure","inborn","induce","infect","infuse","injure","insult","invade","invoke","ironic","jagged","jester","jostle","jumble","knotty","lackey","lament","lavish","lawful","layout","lethal","loosen","lumber","luster","mantle","marvel","meddle","menace","mental","mentor","mingle","monkey","motley","muddle","muffle","muster","mystic","needle","nettle","nimble","notion","oblique","ordeal","ornate","outlaw","pamper","pardon","pariah","parrot","partly","pebble","petty","pillar","pirate","pistol","plight","plough","plunder","potent","potter","pounce","pummel","puppet","purify","puzzle","quaint","quiver","rabble","rancor","ravage","ravine","rebuke","recant","recede","refine","render","repent","resign","retain","retort","revere","revolt","robust","roster","rubble","rudder","ruffle","rustle","rattle","savage","savant","savory","scarce","sermon","shanty","shrewd","shrink","shrine","sinful","sleek","sloppy","sludge","smirk","smoky","snarl","snatch","somber","solemn","soothe","spiral","splash","sprout","squall","startle","strife","stride","struck","stumble","subtle","summon","supper","supple","swerve","tangle","taunt","tender","tether","thorny","thrive","throng","topple","touchy","tragic","tremor","trench","trifle","trudge","tumult","unkind","unruly","unwise","uplift","utmost","vanish","velvet","vendor","vessel","victim","virtue","wander","warden","warmth","weaken","wicked","winged","wither","wobble","yeoman","zealot","zephyr"])
+};
+
+const cursors = { 1:0, 2:0, 3:0, 4:0 };
+
+function pickWord() {
+  const tier = level <= 3 ? 1 : level <= 5 ? 2 : level <= 7 ? 3 : 4;
+  const pool = BANK[tier];
+  const onScreen = new Set(blocks.map(b => b.word));
+  let attempts = 0;
+  while (attempts < pool.length) {
+    const word = pool[cursors[tier] % pool.length];
+    cursors[tier]++;
+    if (cursors[tier] >= pool.length) { cursors[tier] = 0; shuffle(pool); }
+    if (!onScreen.has(word)) return word;
+    attempts++;
+  }
+  return pool[0];
+}
+
+// ─── Game ─────────────────────────────────────────────────────────────────────
+let blocks = [], score = 0, combo = 1, cleared = 0, level = 1;
+let running = false, lastTs = null, elapsed = 0, spawnAcc = 0;
+let raf = null, flashTimer = null;
+
+const ARENA_H = 440, DEAD_Y = ARENA_H - 38;
+const arena    = document.getElementById('arena');
+const wi       = document.getElementById('wi');
+const overlay  = document.getElementById('overlay');
+const startBtn = document.getElementById('start-btn');
+const ovSub    = document.getElementById('ov-sub');
+const ovResult = document.getElementById('ov-result');
+
+function speed()      { return 40 + level * 9; }
+function spawnEvery() { return Math.max(850, 2500 - level * 160); }
+
+function spawnBlock() {
+  const word = pickWord();
+  const bw   = word.length * 10 + 30;
+  const x    = Math.random() * (560 - bw - 10) + 5;
+  const ci   = Math.floor(Math.random() * 5);
+  const el   = document.createElement('div');
+  el.className = 'block c' + ci;
+  el.textContent = word;
+  el.style.left = x + 'px';
+  el.style.top  = '-46px';
+  arena.appendChild(el);
+  blocks.push({ word, el, y: -46 });
+}
+
+function frame(ts) {
+  if (!running) return;
+  if (lastTs === null) lastTs = ts;
+  const dt = Math.min((ts - lastTs) / 1000, 0.05);
+  lastTs = ts;
+  elapsed += dt;
+
+  const newLv = Math.min(10, 1 + Math.floor(elapsed / 15));
+  if (newLv !== level) {
+    level = newLv;
+    document.getElementById('h-lv').textContent = level;
+    document.getElementById('sp-fill').style.width = (level / 10 * 100) + '%';
+    document.getElementById('sp-lbl').textContent = 'Lv.' + level;
+  }
+
+  spawnAcc += dt * 1000;
+  if (spawnAcc >= spawnEvery()) { spawnBlock(); spawnAcc = 0; }
+
+  const dy = speed() * dt;
+  let dead = false;
+  blocks.forEach(b => {
+    b.y += dy;
+    b.el.style.top = b.y + 'px';
+    if (b.y + 36 > DEAD_Y - 70) b.el.classList.add('danger');
+    else                          b.el.classList.remove('danger');
+    if (b.y >= DEAD_Y) dead = true;
+  });
+
+  if (dead) { endGame(); return; }
+  raf = requestAnimationFrame(frame);
+}
+
+function startGame() {
+  blocks.forEach(b => b.el.remove());
+  blocks = []; score = 0; combo = 1; cleared = 0; level = 1;
+  elapsed = 0; lastTs = null; spawnAcc = 9999;
+  Object.keys(cursors).forEach(k => { cursors[k] = 0; shuffle(BANK[k]); });
+
+  document.getElementById('h-score').textContent = '0';
+  document.getElementById('h-combo').textContent = 'x1';
+  document.getElementById('h-clear').textContent = '0';
+  document.getElementById('h-lv').textContent    = '1';
+  document.getElementById('sp-fill').style.width  = '5%';
+  document.getElementById('sp-lbl').textContent   = 'Lv.1';
+
+  overlay.style.display = 'none';
+  wi.disabled = false;
+  wi.value = '';
+  wi.focus();
+  running = true;
+  raf = requestAnimationFrame(frame);
+}
+
+function endGame() {
+  running = false;
+  cancelAnimationFrame(raf);
+  wi.disabled = true;
+  overlay.style.display = 'flex';
+  ovSub.textContent = '方塊碰到死線！遊戲結束';
+  ovResult.style.display = 'block';
+  ovResult.textContent = '得分 ' + score + '　消除 ' + cleared + '　等級 ' + level;
+  startBtn.textContent = '再玩一次';
+}
+
+function flash(cls) {
+  clearTimeout(flashTimer);
+  wi.className = cls;
+  flashTimer = setTimeout(() => wi.className = '', 250);
+}
+
+wi.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const t = wi.value.trim().toLowerCase();
+  wi.value = '';
+  if (!t) return;
+  const idx = blocks.findIndex(b => b.word === t);
+  if (idx !== -1) {
+    blocks[idx].el.remove();
+    blocks.splice(idx, 1);
+    combo++; cleared++;
+    score += 10 * combo * level;
+    document.getElementById('h-score').textContent = score;
+    document.getElementById('h-combo').textContent = 'x' + combo;
+    document.getElementById('h-clear').textContent = cleared;
+    flash('hit');
+  } else {
+    combo = 1;
+    document.getElementById('h-combo').textContent = 'x1';
+    const near = blocks.find(b => b.word.startsWith(t));
+    if (near) {
+      near.el.style.outline = '2px solid #E24B4A';
+      setTimeout(() => near.el.style.outline = '', 300);
+    }
+    flash('miss');
+  }
+});
+
+startBtn.addEventListener('click', startGame);
+</script>
+</body>
+</html>
